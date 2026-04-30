@@ -1,17 +1,41 @@
-import { useState } from "react";
+import Constants from "expo-constants";
+import { onAuthStateChanged } from "firebase/auth";
+import { useEffect, useState } from "react";
 import { FlatList, KeyboardAvoidingView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import ChatHeader from "../../components/ChatHeader";
 import ChatInput from "../../components/ChatInput";
 import MessageBubble from "../../components/MessageBubble";
 import TypingIndicator from "../../components/TypingIndicator";
+import { auth } from "../../firebase/firebase";
 
 export default function App() {
+   const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u:any) => {
+      return setUser(u);
+    });
+
+    console.log("user",user);
+    
+    return unsub;
+  }, []);
+  const API_KEY =
+  Constants.expoConfig?.extra?.SAMBANOVA_KEY ??
+  Constants.manifest?.extra?.SAMBANOVA_KEY;
   const [messages, setMessages] = useState<Array<{ id: string; text: string; user: boolean;time:any }>>([]);
 
   const [input, setInput] = useState("");
   console.log("input",input);
-  
+
+  const [chatHistory, setChatHistory] = useState([
+      {
+        role: "system",
+        content: "You are a friendly assistant. Keep replies short."
+      }
+    ]);
+      
   const [typing, setTyping] = useState(false);
 
  
@@ -20,69 +44,71 @@ export default function App() {
     return now.getHours() + ":" + now.getMinutes();
   };
 
+  const sendMessage = async () => {
+  if (!input) return;
 
- const sendMessage = async () => {
-      if (!input) return;
-
-      // 👤 User message
-      const userMessage = {
-        id: Date.now().toString(),
-        text: input,
-        user: true,
-        time: getTime(),
-      };
-
-      setMessages(prev => [...prev, userMessage]);
-      setTyping(true);
-
-      // ⏳ simulate typing delay (like real chat)
-      setTimeout(() => {
-
-        // 🤖 Get reply from your logic
-        const reply = getBotReply(input);
-
-        const botMessage = {
-          id: Date.now().toString() + "_bot",
-          text: reply,
-          user: false,
-          time: getTime(),
-        };
-
-        setMessages(prev => [...prev, botMessage]);
-        setTyping(false);
-
-      }, 1000); // 1 sec delay
-
-      setInput("");
+  // 👤 UI message
+  const userMessage = {
+    id: Date.now().toString(),
+    text: input,
+    user: true,
+    time: getTime(),
   };
 
-  const getBotReply = (input:any) => {
-      const text = input.toLowerCase();
+  setMessages(prev => [...prev, userMessage]);
+  setTyping(true);
 
-      if (text.includes("hello") || text.includes("hi")) {
-        return "Hello! 😊 How can I help you?";
-      }
+  // 🧠 Update chat history
+  const newHistory = [
+    ...chatHistory,
+    { role: "user", content: input }
+  ];
+  setChatHistory(newHistory);
 
-      if (text.includes("price") || text.includes("cost")) {
-        return "Our price starts from ₹499";
-      }
+  
+  try {
+    const res = await fetch("https://api.sambanova.ai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${API_KEY }`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: "Meta-Llama-3.3-70B-Instruct",
+        messages: newHistory // ✅ full history
+      })
+    });
 
-      if (text.includes("schedule")) {
-        return "Your schedule is available in the dashboard 📅";
-      }
+    const data = await res.json();
 
-      if (text.includes("bye")) {
-        return "Goodbye! Have a nice day 👋";
-      }
+    console.log("data",data);
+    
+    const botReply = data.choices[0].message.content;
 
-      // Malayalam support
-      if (text.includes("ഹലോ")) {
-        return "ഹലോ! എങ്ങനെ സഹായിക്കാം?";
-      }
+    // 🤖 Save AI reply in history
+    setChatHistory(prev => [
+      ...prev,
+      { role: "assistant", content: botReply }
+    ]);
 
-      return "Sorry, I didn’t understand that. 🤔";
+    // 🤖 Show in UI
+    const botMessage = {
+      id: Date.now().toString(),
+      text: botReply,
+      user: false,
+      time: getTime(),
+    };
+
+    setMessages(prev => [...prev, botMessage]);
+
+  } catch (error) {
+    console.log(error);
+  }
+
+  setTyping(false);
+  setInput("");
 };
-
+  
   return (
   <SafeAreaView style={{ flex: 1 }}>
     <KeyboardAvoidingView style={styles.container} behavior="padding">

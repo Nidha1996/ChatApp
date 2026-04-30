@@ -39,7 +39,8 @@
             "backgroundColor": "#000000"
           }
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -49,7 +50,8 @@
       "router": {},
       "eas": {
         "projectId": "dc82ff3d-c036-4289-9e8b-ee72a9cb17fc"
-      }
+      },
+      "SAMBANOVA_KEY": "d6b1775f-0216-4dca-84ae-f5c2a74186d5"
     },
     "owner": "nidha1996"
   }

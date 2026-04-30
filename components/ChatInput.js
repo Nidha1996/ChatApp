@@ -8,6 +8,7 @@ export default function ChatInput({ input, setInput, sendMessage }) {
         value={input}
         onChangeText={setInput}
         placeholder="Message"
+        placeholderTextColor="#999"
       />
       <TouchableOpacity style={styles.sendBtn} onPress={sendMessage}>
         <Text style={styles.sendText}>➤</Text>
